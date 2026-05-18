@@ -1,0 +1,42 @@
+# --- Secrets / environment ---------------------------------------------------
+.env
+.env.local
+.env.*.local
+!.env.example          # the placeholder template IS committed
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# --- Tooling caches ----------------------------------------------------------
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+
+# --- Virtual environments ----------------------------------------------------
+.venv/
+venv/
+env/
+
+# --- Jupyter -----------------------------------------------------------------
+.ipynb_checkpoints/
+
+# --- Training artifacts ------------------------------------------------------
+# Model checkpoints, logs and downloaded datasets should not be committed.
+*.pt
+*.pth
+*.ckpt
+*.log
+data/                  # SAGE_DATA_ROOT default — benchmark datasets (§App-R)
+runs/
+outputs/
+
+# --- OS / editor -------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

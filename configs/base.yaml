@@ -1,0 +1,125 @@
+# Configuration for SAGE: A Self-Evolving Agentic Graph-Memory Engine
+# Paper: https://arxiv.org/abs/2605.12061  (Wang et al., NeurIPS 2026)
+#
+# CONVENTION
+#   §X        cites the paper section / equation that specifies a value
+#   [UNSPEC]  the paper does NOT state this value — it is a paper2code default
+#   [PARTIAL] the paper mentions it but does not pin a number
+#
+# IMPORTANT: SAGE's paper contains NO hyperparameter table. Every [UNSPEC] value
+# below is a guess made so the code runs; none is endorsed by the paper. See
+# REPRODUCTION_NOTES.md before trusting any number here.
+
+# ---------------------------------------------------------------------------
+# Reader — GFM memory reader architecture (§4.2, Appendix B.1, Appendix L)
+# ---------------------------------------------------------------------------
+reader:
+  # Dimensions set by the external encoders (§4.2). The paper names no text /
+  # entity encoder, so these are [UNSPEC]; 768 is a common sentence-encoder dim.
+  query_embed_dim: 768     # [UNSPEC] dim of Emb(q) from the text encoder
+  node_static_dim: 768     # [UNSPEC] dim of x_e, the entity "static memory"
+
+  hidden_dim: 256          # [UNSPEC] propagation hidden dim `d` — never stated
+  num_layers: 3            # [UNSPEC] propagation layers `L` — never stated
+  gate_residual_delta: 0.1 # §App-L.5, Eq.226 — "δ = 0.1"
+  gate_encode_dim: 32      # [UNSPEC] structural-feature encoding dim `d_g`
+  gate_hidden_dim: 64      # [UNSPEC] gating-MLP hidden width `h_g`
+  layernorm_eps: 1.0e-5    # [UNSPEC] — PyTorch default; paper silent
+
+  # Soft addressing (§4.2, Eq.1, Eq.7, Eq.8)
+  soft_address_weights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]  # [UNSPEC] λ1..λ6 (Eq.1)
+  soft_address_temp: 1.0   # [UNSPEC] T0 — softmax temperature (Eq.7)
+  init_rep_eta: 0.5        # [PARTIAL] η — Eq.8 only states 0 <= η <= 1
+
+  # Context-schema dual channel (§4.2, Eq.16)
+  num_schema_bases: 8      # [UNSPEC] K — number of cross-graph prompt bases
+  schema_prompt_temp: 1.0  # [UNSPEC] T_p — schema-mixing softmax temperature
+  context_schema_beta: 1.0 # [UNSPEC] β_sch — fusion weight in H = H_ctx + β_sch H_sch
+
+  # Query-conditioned subgraph selector (Appendix I, Eq.177-182)
+  selector_temp: 1.0       # [UNSPEC] T_s — selector logit temperature (Eq.178)
+  selector_fuse_lambda: 1.0  # [UNSPEC] λ_s — score-fusion weight (Eq.182)
+  selector_threshold: 0.5  # [UNSPEC] τ_π — inference subgraph threshold (Eq.180)
+
+  # Entity -> document projection (Appendix O.2, Eq.252-254)
+  doc_scoring_mode: "idf_topk"  # [PARTIAL] of {raw,topk,idf,idf_topk}; App-A.4 favours topk/idf
+  doc_topk_entities: 20    # [UNSPEC] K_e — top entities kept for projection
+  init_entities_weight: true    # §App-O.2 — "we also enable init_entities_weight"
+
+  numerical_eps: 1.0e-8    # [UNSPEC] ε — generic denominator stabiliser
+
+# ---------------------------------------------------------------------------
+# Reader losses (Appendix M pretraining, Appendix N fine-tuning, Appendix I)
+# ---------------------------------------------------------------------------
+reader_loss:
+  # GraphCL pretraining (Appendix M, Eq.233-237)
+  aug_edge_drop: 0.2       # [UNSPEC] edge-perturbation rate
+  aug_feature_mask: 0.2    # [UNSPEC] feature-masking rate
+  align_dropout: 0.1       # [UNSPEC] dropout in feature-alignment layer (Eq.238)
+
+  # Supervised fine-tuning (Appendix N, Eq.239-243)
+  lambda_bce: 0.3          # §App-N, Eq.243 — "(λ_bce, λ_list) = (0.3, 0.7)"
+  lambda_list: 0.7         # §App-N, Eq.243 — "(λ_bce, λ_list) = (0.3, 0.7)"
+  adversarial_temp: 0.0    # [PARTIAL] T_a — Eq.240; 0 => uniform negative weights
+  use_document_loss: false # §App-N.3 — "optional"; off => entity-only supervision
+
+  # Subgraph-selector regularizers (Appendix I, Eq.184-186)
+  contrastive_temp: 0.1    # [UNSPEC] T_n — query-subgraph NCE temperature (Eq.184)
+  weight_nce: 1.0          # [UNSPEC] weight of Ω_nce
+  weight_size: 0.01        # [UNSPEC] weight of Ω_size
+  weight_connectivity: 0.1 # [UNSPEC] weight of Ω_con
+
+# ---------------------------------------------------------------------------
+# Reader training schedule
+# ---------------------------------------------------------------------------
+reader_train:
+  optimizer: "adamw"       # [UNSPEC] — paper states nothing for the reader
+  lr: 1.0e-3               # [UNSPEC]
+  weight_decay: 0.0        # [UNSPEC]
+  batch_size: 16           # [UNSPEC]
+  pretrain_steps: 2000     # [UNSPEC]
+  finetune_steps: 5000     # [UNSPEC]
+  grad_clip: 1.0           # [UNSPEC] — common default
+
+# ---------------------------------------------------------------------------
+# Writer — reader-feedback policy (§4.1, Appendix O)
+# ---------------------------------------------------------------------------
+writer:
+  # The writer-policy LLM is GPT-4o-mini (§App-R). The model is NOT pinned here:
+  # it is selected at run time by the SAGE_LLM_MODEL env var (see .env.example),
+  # and whether it is live at all by SAGE_LLM_LIVE.
+  iterative_writing: true     # §App-O.1 — "We adopt the iterative strategy by default"
+  max_turns: 20               # [PARTIAL] App-A.3 ablates 12 / 20 / 24 turns
+
+  # Reward design (§4.1)
+  reward_alpha: 1.0           # [UNSPEC] α — recall weight in r_task
+  reward_beta: 1.0            # [UNSPEC] β — precision weight in r_task
+  reward_gamma: 1.0           # [UNSPEC] γ — deducible weight in r_task
+  lambda_repetition: 0.5      # [PARTIAL] App-A.5 — 0.50 best in that ablation group
+  lambda_format: 0.1          # [UNSPEC] λ_fmt — format-reward weight
+
+  # GRPO (§4.1 "standard clipped GRPO"; §App-O.1 "VeRL multi-turn GRPO")
+  rollout_group_size: 8       # [PARTIAL] `G` in Alg.1; App-A.5 ablates up to n=10
+  grpo_clip_eps: 0.2          # [UNSPEC] — PPO/GRPO-typical clip range
+  warmup_ratio: 0.2           # §App-A.5 — "optimal warmup ratio appears at 0.20"
+  rollout_filter_threshold: null  # [PARTIAL] App-A.5 thr 0.80/0.90/0.95; null => off
+
+# ---------------------------------------------------------------------------
+# Self-evolution loop (Algorithm 1, page 15)
+# ---------------------------------------------------------------------------
+self_evolution:
+  iterations: 2               # [PARTIAL] `T` in Alg.1; Tables show "+1/+2 round"
+
+# ---------------------------------------------------------------------------
+# Query planning (Appendix K)
+# ---------------------------------------------------------------------------
+query_planning:
+  num_pseudo_queries: 4       # [UNSPEC] `M` — "at most M retrieval intents" (App-K.2)
+  # The planner LLM is selected via SAGE_LLM_MODEL / SAGE_LLM_LIVE (see .env.example).
+
+# ---------------------------------------------------------------------------
+# Evaluation (§Appendix R)
+# ---------------------------------------------------------------------------
+eval:
+  recall_k: [2, 5]            # §App-R — "we report Recall@2 and Recall@5"
+  metrics: ["recall", "exact_match", "f1"]  # §App-R

@@ -1,0 +1,18 @@
+# SAGE (arXiv 2605.12061) — reproduction scaffold dependencies.
+# Pin major versions only.
+
+torch>=2.0.0         # GFM reader, gated message passing, all training loops
+pyyaml>=6.0          # configs/base.yaml loading (src/utils.load_config)
+python-dotenv>=1.0   # loads .env into the environment (src/__init__.py); see .env.example
+
+# --- Needed for live LLM use (`python -m src.demo`, real experiments) ----------
+# openai>=1.0        # backs src.writer.OpenAILLMClient — the client for the
+#                    # hosted OpenAI API AND for local servers (Ollama, LM
+#                    # Studio, llama.cpp, vLLM). Not needed for the smoke run.
+# json-repair>=0.25  # robust triple-action parsing — §App-O.1 names `json_repair`
+#                    # (src/writer._json_repair is a minimal stand-in)
+# sentence-transformers>=2.2  # a text encoder for soft addressing / query planning
+# verl                # multi-turn GRPO trainer for the writer policy (§App-O.1)
+#
+# NOTE: NER and entity-linking models (used by soft addressing, Eq. 1) are also
+# required for a faithful run — the paper does not name specific models.
